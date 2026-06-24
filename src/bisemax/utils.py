@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -81,3 +81,81 @@ def build_vocabulary(
         toks = aggressive_clean(toks)
     counts = Counter(toks)
     return sorted(counts.keys()), dict(counts)
+
+
+def document_frequencies(
+    documents: Sequence[str], clean: bool = True
+) -> Dict[str, int]:
+    """Count, per token, the number of documents it appears in (``min_df`` basis).
+
+    Args:
+        documents: List of raw document strings.
+        clean: Apply :func:`aggressive_clean` before counting.
+
+    Returns:
+        ``{word: n_documents_containing_word}``.
+    """
+    df: Counter = Counter()
+    for doc in documents:
+        toks = tokenize(doc)
+        if clean:
+            toks = aggressive_clean(toks)
+        df.update(set(toks))
+    return dict(df)
+
+
+def clean_word_list(
+    word_list: Sequence[str],
+    counts: Dict[str, int],
+    min_freq: int = 2,
+    max_len: int = 15,
+    ascii_only: bool = True,
+    doc_freq: Optional[Dict[str, int]] = None,
+    min_df: int = 3,
+) -> List[str]:
+    """Prune a vocabulary of likely-noise tokens (mirrors the experiment setup).
+
+    Drops tokens that are:
+
+    * non-ASCII (when ``ascii_only``),
+    * below ``min_freq`` total occurrences,
+    * present in fewer than ``min_df`` documents (when ``doc_freq`` is given),
+    * longer than ``max_len`` characters,
+    * obvious concatenations — splittable into two sub-words that are *both*
+      already in the (filtered) vocabulary.
+
+    Args:
+        word_list: Candidate vocabulary.
+        counts: ``{word: total_frequency}`` (e.g. from :func:`build_vocabulary`).
+        min_freq: Minimum total occurrences to keep a token.
+        max_len: Maximum token length in characters.
+        ascii_only: Drop tokens containing non-ASCII characters.
+        doc_freq: Optional ``{word: n_documents}`` (from
+            :func:`document_frequencies`); enables the ``min_df`` filter.
+        min_df: Minimum number of documents a token must appear in.
+
+    Returns:
+        The filtered vocabulary, preserving input order.
+    """
+    valid = {
+        w
+        for w in word_list
+        if counts.get(w, 0) >= min_freq
+        and len(w) <= max_len
+        and (not ascii_only or w.isascii())
+        and (doc_freq is None or doc_freq.get(w, 0) >= min_df)
+    }
+    cleaned = []
+    for word in word_list:
+        if ascii_only and not word.isascii():
+            continue
+        if counts.get(word, 0) < min_freq:
+            continue
+        if doc_freq is not None and doc_freq.get(word, 0) < min_df:
+            continue
+        if len(word) > max_len:
+            continue
+        if any(word[:i] in valid and word[i:] in valid for i in range(5, len(word) - 3)):
+            continue
+        cleaned.append(word)
+    return cleaned

@@ -10,7 +10,12 @@ import numpy as np
 from .embedding import SentenceEmbedder
 from .peeling import decay_constant, deflate, participation_ratio, top_axis
 from .seeded import seed_axis, seeded_top_axis
-from .utils import build_vocabulary, split_sentences
+from .utils import (
+    build_vocabulary,
+    clean_word_list,
+    document_frequencies,
+    split_sentences,
+)
 
 # A seed is a (positive_words, negative_words) pair. Either a single seed
 # applied to every layer, or a {layer_index: seed} mapping.
@@ -243,6 +248,11 @@ class BiSemAx:
         min_sentence_chars: int = 15,
         max_sentences: Optional[int] = None,
         clean_vocabulary: bool = True,
+        prune_vocabulary: bool = False,
+        min_freq: int = 2,
+        min_df: int = 3,
+        max_word_len: int = 15,
+        ascii_only: bool = True,
         embedder: Optional[SentenceEmbedder] = None,
         device: Optional[str] = None,
     ):
@@ -260,7 +270,17 @@ class BiSemAx:
                 ``"document"`` embeds each document as a single row.
             min_sentence_chars: Drop sentences shorter than this (sentence unit).
             max_sentences: Cap on the number of basis rows (``None`` = no cap).
-            clean_vocabulary: Apply aggressive token cleaning to the vocabulary.
+            clean_vocabulary: Apply aggressive token cleaning to the vocabulary
+                (drop filler/markup tokens; see :func:`bisemax.aggressive_clean`).
+            prune_vocabulary: Additionally prune the vocabulary with
+                :func:`bisemax.clean_word_list` (frequency / document-frequency /
+                length / ascii / concatenation filters) — the cleaning used in
+                the experiments. Off by default so small corpora are unaffected.
+            min_freq: Minimum total occurrences (used when ``prune_vocabulary``).
+            min_df: Minimum number of documents a token must appear in (used when
+                ``prune_vocabulary``).
+            max_word_len: Maximum token length (used when ``prune_vocabulary``).
+            ascii_only: Drop non-ASCII tokens (used when ``prune_vocabulary``).
             embedder: Pre-built :class:`SentenceEmbedder` (overrides
                 ``model_name``/``device``).
             device: ``'cuda'``/``'cpu'``/``None`` (auto) for the default embedder.
@@ -277,6 +297,11 @@ class BiSemAx:
         self.min_sentence_chars = min_sentence_chars
         self.max_sentences = max_sentences
         self.clean_vocabulary = clean_vocabulary
+        self.prune_vocabulary = prune_vocabulary
+        self.min_freq = min_freq
+        self.min_df = min_df
+        self.max_word_len = max_word_len
+        self.ascii_only = ascii_only
         self.embedder = embedder or SentenceEmbedder(model_name, device=device)
 
         # Populated by fit().
@@ -325,6 +350,17 @@ class BiSemAx:
         self.vocabulary_, self.word_counts_ = build_vocabulary(
             full_text, clean=self.clean_vocabulary
         )
+        if self.prune_vocabulary:
+            doc_freq = document_frequencies(corpus, clean=self.clean_vocabulary)
+            self.vocabulary_ = clean_word_list(
+                self.vocabulary_,
+                self.word_counts_,
+                min_freq=self.min_freq,
+                max_len=self.max_word_len,
+                ascii_only=self.ascii_only,
+                doc_freq=doc_freq,
+                min_df=self.min_df,
+            )
         if not self.vocabulary_:
             raise ValueError("empty vocabulary after cleaning")
 

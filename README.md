@@ -76,7 +76,8 @@ Pass a single `(pos, neg)` tuple to seed *every* layer with the same concept, or
 | `top_axis`, `deflate` | Peeling primitives (uncentered or centered PCA). |
 | `seed_axis`, `seeded_top_axis` | Seed-direction construction and the tilted-covariance axis. |
 | `participation_ratio`, `decay_constant` | Spectrum summaries describing how variance spreads across layers. |
-| `split_sentences`, `build_vocabulary`, `aggressive_clean` | Text preprocessing helpers. |
+| `split_sentences`, `build_vocabulary` | Sentence splitting and vocabulary building. |
+| `aggressive_clean`, `clean_word_list`, `document_frequencies` | Data cleaning — token-level filler/markup removal and frequency/document-frequency/length vocabulary pruning (the cleaning used in the experiments). |
 
 ---
 

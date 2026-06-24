@@ -136,6 +136,36 @@ model = BiSemAx(
 
 **`centering`** — see the table in the README. Uncentered makes layer 1 the dominant shared field; centered makes every layer a residual around the corpus mean.
 
+### Cleaning the data (as in the experiments)
+
+BiSemAx cleans the vocabulary in two stages, both configurable:
+
+1. **`clean_vocabulary=True`** (default) — token-level cleaning via `aggressive_clean`: drops markup artifacts (`http`, `amp`, `x200b`, …), narrative filler (`really`, `think`, `thing`, …), non-alphabetic tokens, and tokens shorter than 3 characters.
+
+2. **`prune_vocabulary=True`** (off by default) — the extra vocabulary pruning used in the experiments, via `clean_word_list`. It drops tokens that are non-ASCII, below `min_freq` total occurrences, present in fewer than `min_df` documents, longer than `max_word_len` characters, or obvious concatenations:
+
+```python
+model = BiSemAx(
+    n_layers=6,
+    prune_vocabulary=True,   # turn on experiment-style pruning
+    min_freq=2,              # >= 2 total occurrences
+    min_df=3,                # appears in >= 3 documents
+    max_word_len=15,
+    ascii_only=True,
+)
+model.fit(documents)
+```
+
+`prune_vocabulary` is off by default because `min_df=3` would wipe out a tiny corpus. Turn it on for real corpora (reviews, news, poems) to reproduce the experiment setup. You can also run the cleaners standalone:
+
+```python
+from bisemax import aggressive_clean, build_vocabulary, document_frequencies, clean_word_list
+
+vocab, counts = build_vocabulary("\n".join(documents), clean=True)
+doc_freq = document_frequencies(documents)
+vocab = clean_word_list(vocab, counts, min_freq=2, min_df=3, max_len=15, doc_freq=doc_freq)
+```
+
 ---
 
 ## 7. Seeding Axes Toward a Concept

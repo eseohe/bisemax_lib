@@ -9,7 +9,10 @@ import pytest
 
 from bisemax import (
     BiSemAx,
+    aggressive_clean,
+    clean_word_list,
     deflate,
+    document_frequencies,
     extract_signed_layers,
     l2_normalize,
     participation_ratio,
@@ -127,6 +130,61 @@ def test_bisemax_seeded_layer_flagged():
     assert model.layers_[0].seeded is True
     assert model.layers_[0].lam == 1.0
     assert model.layers_[1].seeded is False
+
+
+def test_aggressive_clean_drops_noise():
+    toks = ["the", "ocean", "really", "http", "ab", "storm", "x200b", "café"]
+    cleaned = aggressive_clean(toks)
+    assert "ocean" in cleaned and "storm" in cleaned
+    assert "really" not in cleaned  # narrative noise
+    assert "http" not in cleaned    # artifact
+    assert "ab" not in cleaned      # too short
+
+
+def test_document_frequencies_and_clean_word_list():
+    docs = [
+        "ocean storm wave",
+        "ocean wave shore",
+        "ocean breeze",
+        "rare",  # appears in only one document
+    ]
+    df = document_frequencies(docs)
+    assert df["ocean"] == 3
+    assert df["rare"] == 1
+
+    counts = {"ocean": 3, "wave": 2, "rare": 1, "verylongconcatenatedword": 5}
+    kept = clean_word_list(
+        ["ocean", "wave", "rare", "verylongconcatenatedword"],
+        counts,
+        min_freq=2,
+        max_len=15,
+        doc_freq=df,
+        min_df=2,
+    )
+    assert "ocean" in kept and "wave" in kept
+    assert "rare" not in kept                       # below min_df / min_freq
+    assert "verylongconcatenatedword" not in kept   # exceeds max_len
+
+
+def test_bisemax_prune_vocabulary():
+    corpus = [
+        "The ocean storm rose over the harbour wave by wave.",
+        "The ocean wave crashed against the rocky shore at dawn.",
+        "A quiet ocean breeze drifted across the calm harbour.",
+        "Soldiers marched while the ocean wave kept its steady rhythm.",
+    ]
+    model = BiSemAx(
+        n_layers=2,
+        embedder=StubEmbedder(dim=24),
+        prune_vocabulary=True,
+        min_freq=2,
+        min_df=2,
+    )
+    model.fit(corpus)
+    # Every surviving token meets the min_df threshold.
+    df = document_frequencies(corpus)
+    assert all(df.get(w, 0) >= 2 for w in model.vocabulary_)
+    assert model.vocabulary_  # not pruned to nothing
 
 
 def test_participation_ratio_bounds():

@@ -13,6 +13,8 @@ from .seeded import seed_axis, seeded_top_axis
 from .utils import (
     aggressive_clean,
     build_vocabulary,
+    clean_word_list,
+    document_frequencies,
     l2_normalize,
     split_sentences,
     tokenize,
@@ -31,7 +33,9 @@ __all__ = [
     "seeded_top_axis",
     "split_sentences",
     "build_vocabulary",
+    "document_frequencies",
     "aggressive_clean",
+    "clean_word_list",
     "tokenize",
     "l2_normalize",
 ]
